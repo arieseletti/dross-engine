@@ -1,0 +1,16 @@
+name = "dross-engine"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "."
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dross-db"
+database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+
+[[r2_buckets]]
+binding = "VAULT"
+bucket_name = "dross-csv-vault"
