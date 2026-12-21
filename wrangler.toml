@@ -9,7 +9,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "dross-db"
-database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+database_id = "eb052166-5365-4a9a-a1e4-44c5eceed84e"
 
 [[r2_buckets]]
 binding = "VAULT"
