@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DROSS // Operator Desk</title>
+  <style>
+    :root { --bg:#090A0B; --s:#111316; --b:#23272E; --t:#F1F3F5; --m:#8E959F; --a:#C89B54; --ok:#10B981; --bad:#EF4444; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--t); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; padding:28px; font-size:12.5px; }
+    .wrap { max-width:1240px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--b); padding-bottom:16px; margin-bottom:24px; flex-wrap:wrap; gap:12px; }
+    input, select { background:var(--s); border:1px solid var(--b); color:var(--t); padding:8px 10px; font-family:inherit; font-size:12px; }
+    button { background:var(--a); color:#090A0B; border:none; padding:8px 12px; font-family:inherit; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; cursor:pointer; }
+    button.ghost { background:transparent; color:var(--t); border:1px solid var(--b); }
+    button.danger { background:var(--bad); color:#fff; }
+    .batch { background:var(--s); border:1px solid var(--b); padding:18px; margin-bottom:16px; }
+    .row { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; align-items:center; }
+    .meta { color:var(--m); margin-top:6px; line-height:1.6; }
+    .badge { padding:3px 8px; border:1px solid var(--a); color:var(--a); font-size:10.5px; text-transform:uppercase; }
+    .badge.halted_bad_list { border-color:var(--bad); color:var(--bad); }
+    .badge.stage1_main_90, .badge.closed_day46 { border-color:var(--ok); color:var(--ok); }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:14px; border-top:1px solid var(--b); }
+    .log { margin-top:32px; border-top:1px solid var(--b); padding-top:20px; }
+    .log-item { padding:8px 0; border-bottom:1px solid #191C21; color:var(--m); }
+    .log-item strong { color:var(--t); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><strong>DROSS // OPERATOR DESK</strong></div>
+    <div style="display:flex; gap:8px;">
+      <input type="password" id="deskKey" placeholder="DESK_KEY (if set)" />
+      <button onclick="loadDesk()">Refresh Queue</button>
+    </div>
+  </header>
+
+  <div id="batches">Loading batches...</div>
+
+  <div class="log">
+    <div style="margin-bottom:12px; color:var(--a);">RECENT EVENT LEDGER</div>
+    <div id="events"></div>
+  </div>
+</div>
+
+<script>
+  const keyEl = document.getElementById("deskKey");
+  keyEl.value = localStorage.getItem("dross_desk_key") || "";
+  keyEl.addEventListener("change", () => localStorage.setItem("dross_desk_key", keyEl.value));
+
+  function headers() {
+    return { "Content-Type": "application/json", "X-Desk-Key": keyEl.value };
+  }
+
+  async function loadDesk() {
+    const res = await fetch("/api/desk/batches", { headers: headers() });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById("batches").innerHTML = `<div style="color:var(--bad)">Error: ${data.error}</div>`;
+      return;
+    }
+
+    const bWrap = document.getElementById("batches");
+    if (!data.batches.length) {
+      bWrap.innerHTML = `<div style="color:var(--m)">No deposited batches yet. Drop a test CSV on the homepage to populate.</div>`;
+    } else {
+      bWrap.innerHTML = data.batches.map(b => `
+        <div class="batch">
+          <div class="row">
+            <div><strong>${b.batch_id}</strong> · ${b.company_name} (${b.depositor_name} &lt;${b.depositor_email}&gt;)</div>
+            <span class="badge ${b.status}">${b.status}</span>
+          </div>
+          <div class="meta">
+            Offer: ${b.offer_url} · AOV: $${(b.avg_deal_value_cents/100).toFixed(0)} · Rail: ${b.tracking_rail} · Split: ${b.stage1_depositor_pct}/${100-b.stage1_depositor_pct}<br/>
+            Uploaded: ${b.total_uploaded} · Dedup/Suppressed: ${b.dedup_stripped} · Valid: ${b.valid_count} · Dead/Role: ${b.dead_count}<br/>
+            10% Slice Health — Bounce: ${((b.test_bounce_rate||0)*100).toFixed(2)}% · Complaint: ${((b.test_complaint_rate||0)*100).toFixed(2)}%
+          </div>
+          <div class="actions">
+            <button onclick="runAction('${b.batch_id}','approve_verify')">1. Approve Bulk Verify</button>
+            <button onclick="runAction('${b.batch_id}','launch_test_10',true)">2. Launch 10% Slice</button>
+            <button onclick="runAction('${b.batch_id}','unlock_main_90')">3. Unlock 90% Main</button>
+            <button class="ghost" onclick="runAction('${b.batch_id}','start_stage2',true)">4. Start Stage 2 Salvage</button>
+            <button class="ghost" onclick="logPayout('${b.batch_id}')">Log Payout</button>
+            <button class="ghost" onclick="runAction('${b.batch_id}','close_day46')">Day 46 Close</button>
+            <button class="danger" onclick="runAction('${b.batch_id}','halt_quarantine')">Halt &amp; Quarantine</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("events").innerHTML = (data.events || []).map(e => `
+      <div class="log-item"><strong>[${e.batch_id}] ${e.event_type}</strong> — ${e.summary} <span style="opacity:.6">(${e.created_at})</span></div>
+    `).join("");
+  }
+
+  async function runAction(batch_id, action, askCampaign = false) {
+    let smartlead_campaign_id = "";
+    if (askCampaign) {
+      smartlead_campaign_id = prompt("Optional Smartlead Campaign ID (leave blank for dry-run):") || "";
+    }
+    const res = await fetch("/api/desk/action", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ batch_id, action, smartlead_campaign_id })
+    });
+    const data = await res.json();
+    if (!res.ok) alert("Error: " + data.error);
+    loadDesk();
+  }
+
+  async function logPayout(batch_id) {
+    const check_type = prompt("Check type: day21_revival or day45_salvage", "day21_revival");
+    if (!check_type) return;
+    const gross_dollars = Number(prompt("Gross cleared revenue in USD (e.g. 4200):", "0"));
+    if (!gross_dollars) return;
+    const res = await fetch("/api/desk/payout", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ batch_id, check_type, gross_dollars, status: "ready" })
+    });
+    const data = await res.json();
+    if (!res.ok) alert("Error: " + data.error);
+    loadDesk();
+  }
+
+  loadDesk();
+</script>
+</body>
+</html>
