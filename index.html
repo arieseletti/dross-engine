@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DROSS — Dormant Database Liquidation & Hygiene Clearinghouse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090A0B;
+      --surface: #111316;
+      --surface-2: #16191D;
+      --border: #23272E;
+      --text: #F1F3F5;
+      --muted: #8E959F;
+      --brass: #C89B54;
+      --emerald: #10B981;
+      --danger: #EF4444;
+      --serif: 'Newsreader', Georgia, serif;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* NAV */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(9, 10, 11, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px;
+    }
+    .brand {
+      font-family: var(--mono); font-size: 14px; font-weight: 600;
+      letter-spacing: 0.22em; color: var(--text); text-decoration: none;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand-dot { width: 7px; height: 7px; background: var(--brass); display: inline-block; }
+    .nav-links { display: flex; align-items: center; gap: 28px; }
+    .nav-links a {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--muted); text-decoration: none;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: var(--mono); font-size: 11px; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none;
+      padding: 12px 20px; border: 1px solid var(--brass);
+      background: var(--brass); color: #090A0B; cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .btn:hover { background: #d9ad67; border-color: #d9ad67; }
+    .btn-ghost {
+      background: transparent; color: var(--text); border-color: var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--text); background: transparent; }
+
+    /* HERO */
+    .hero { padding: 92px 0 72px; border-bottom: 1px solid var(--border); }
+    .eyebrow {
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--brass); margin-bottom: 18px;
+    }
+    h1 {
+      font-family: var(--serif); font-size: clamp(40px, 5.5vw, 66px);
+      font-weight: 400; line-height: 1.06; letter-spacing: -0.02em;
+      max-width: 820px; margin-bottom: 24px;
+    }
+    .hero-sub {
+      font-size: 17px; color: var(--muted); max-width: 650px; margin-bottom: 36px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .hero-strip {
+      margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px;
+    }
+    .stat-label {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+    }
+    .stat-val { font-family: var(--mono); font-size: 15px; color: var(--text); }
+
+    /* SECTIONS */
+    section { padding: 76px 0; border-bottom: 1px solid var(--border); }
+    h2 {
+      font-family: var(--serif); font-size: clamp(28px, 3.6vw, 40px);
+      font-weight: 400; line-height: 1.15; margin-bottom: 14px;
+    }
+    .sec-lead { color: var(--muted); max-width: 660px; margin-bottom: 40px; font-size: 15px; }
+
+    /* GRID CARDS */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); }
+    .card { background: var(--surface); padding: 28px; }
+    .card-num { font-family: var(--mono); font-size: 11px; color: var(--brass); letter-spacing: 0.14em; margin-bottom: 12px; }
+    .card h3 { font-family: var(--serif); font-size: 22px; font-weight: 400; margin-bottom: 10px; }
+    .card p { font-size: 14px; color: var(--muted); }
+
+    /* TERMINAL / AUDIT GATE */
+    .terminal {
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .term-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .term-body { padding: 28px; }
+    .dropzone {
+      border: 1px dashed #3A404B; background: var(--bg);
+      padding: 40px 24px; text-align: center; cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--brass); background: #0E1013;
+    }
+    .dropzone input { display: none; }
+    .dz-title { font-family: var(--mono); font-size: 13px; color: var(--text); margin-bottom: 6px; }
+    .dz-sub { font-size: 13px; color: var(--muted); }
+
+    .readout {
+      display: none; margin-top: 24px;
+      border: 1px solid var(--border); background: var(--bg);
+    }
+    .readout.active { display: block; }
+    .readout-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1px; background: var(--border); border-bottom: 1px solid var(--border);
+    }
+    .metric { background: var(--bg); padding: 18px 20px; }
+    .metric .m-val { font-family: var(--mono); font-size: 24px; font-weight: 600; margin-top: 4px; }
+    .m-ok { color: var(--emerald); }
+    .m-warn { color: var(--brass); }
+    .m-bad { color: var(--danger); }
+    .safety-note {
+      padding: 16px 20px; font-family: var(--mono); font-size: 11.5px;
+      color: var(--muted); line-height: 1.65;
+    }
+    .safety-note strong { color: var(--text); }
+
+    /* INTAKE FORM */
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px; margin-top: 28px;
+    }
+    label {
+      display: block; font-family: var(--mono); font-size: 10.5px;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+      margin-bottom: 7px;
+    }
+    input[type="text"], input[type="email"], input[type="url"], input[type="number"], select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 12px 14px; font-family: var(--sans); font-size: 14px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--brass); }
+    .terms-box {
+      margin-top: 22px; padding: 18px; background: var(--bg); border: 1px solid var(--border);
+      font-size: 12.5px; color: var(--muted); display: flex; gap: 12px; align-items: flex-start;
+    }
+    .terms-box input { margin-top: 3px; accent-color: var(--brass); }
+    .status-msg {
+      margin-top: 18px; padding: 14px 18px; font-family: var(--mono); font-size: 12px;
+      display: none; border: 1px solid var(--border);
+    }
+    .status-msg.ok { display: block; border-color: var(--emerald); color: var(--emerald); background: rgba(16,185,129,0.06); }
+    .status-msg.err { display: block; border-color: var(--danger); color: var(--danger); background: rgba(239,68,68,0.06); }
+
+    /* FOOTER */
+    footer { padding: 40px 0; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .foot-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    @media (max-width: 720px) { .nav-links .hide-sm { display: none; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-inner">
+    <a href="#" class="brand"><span class="brand-dot"></span>DROSS // CLEARINGHOUSE</a>
+    <div class="nav-links">
+      <a href="#protocol" class="hide-sm">Protocol</a>
+      <a href="#settlement" class="hide-sm">Two-Check Split</a>
+      <a href="#audit" class="btn">Submit Inventory</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">ZERO-UPFRONT DEAD-LIST LIQUIDATION // NORTH AMERICA</div>
+    <h1>Extract realized revenue from dormant CRM databases.</h1>
+    <p class="hero-sub">
+      You are paying to store—or suppress—thousands of leads who stopped opening months ago.
+      DROSS strips spam traps, validates a 10% live safety slice first, revives your core offer at $0 upfront,
+      and settles a second salvage check on Day 45 for contacts who still ignore you.
+    </p>
+    <div class="hero-actions">
+      <a href="#audit" class="btn">Run Free List Audit →</a>
+      <a href="#protocol" class="btn btn-ghost">Inspect 10% Safety Gate</a>
+    </div>
+    <div class="hero-strip">
+      <div>
+        <div class="stat-label">Upfront Depositor Cost</div>
+        <div class="stat-val">$0.00 // Pure Contingency</div>
+      </div>
+      <div>
+        <div class="stat-label">Check #1 (Day 21 Revival)</div>
+        <div class="stat-val">65%–70% Gross to Depositor</div>
+      </div>
+      <div>
+        <div class="stat-label">Check #2 (Day 45 Salvage)</div>
+        <div class="stat-val">50% Realized Cash · Day 46 Close</div>
+      </div>
+      <div>
+        <div class="stat-label">Data Custody</div>
+        <div class="stat-val">Isolated Vault · Purge on Request</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="protocol">
+  <div class="wrap">
+    <div class="eyebrow">01 // EXTRACTION ARCHITECTURE</div>
+    <h2>Zero blind blasts. Two-stage sequential yield.</h2>
+    <p class="sec-lead">
+      No guaranteed dollar projections and no reckless full-list sends. Every deposited inventory passes a hard
+      hygiene screen and a live 10% safety gate before full release.
+    </p>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-num">GATE 01 // HYGIENE &amp; 10% SAFETY SLICE</div>
+        <h3>Prove the list before scaling.</h3>
+        <p>
+          We deduplicate against our global suppression ledger, run bulk SMTP/trap verification, and fire a random
+          10% test slice first. If hard bounces exceed 5% or spam complaints exceed 0.3%, the batch halts automatically.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-num">STAGE 01 // DAYS 1–21 REVIVAL</div>
+        <h3>Your offer first. Zero siphoning.</h3>
+        <p>
+          All four Stage 1 touches pitch strictly your original offer via tracked checkout, unique promo code, or
+          dedicated booking inbox. Only contacts with zero replies and zero purchases after Day 21 unlock for Stage 2.
+        </p>
+      </div>
+      <div class="card">
+        <div class="card-num">STAGE 02 // DAYS 22–45 SALVAGE</div>
+        <h3>Monetize the non-responders.</h3>
+        <p>
+          Contacts who ignored your full Stage 1 sequence enter an isolated consumer-value extraction wave. For high-ticket
+          lists ($1,500+ AOV with street addresses), cleared Stage 1 cash self-funds physical mailers to non-openers.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="settlement">
+  <div class="wrap">
+    <div class="eyebrow">02 // TWO-CHECK REALIZED-REVENUE SETTLEMENT</div>
+    <h2>Clean accounting. Closed permanently on Day 46.</h2>
+    <p class="sec-lead">
+      Every payout comes strictly from cleared cash—no lingering 90-day royalty trackers, no retainers, and Net-15 settlement ($100 minimum payout).
+    </p>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-num">CHECK #1 // DAY 21</div>
+        <h3>65%–70% Gross Revival</h3>
+        <p>Depositor retains 65%–70% of gross sales recovered on their own offer during the 21-day reactivation window.</p>
+      </div>
+      <div class="card">
+        <div class="card-num">CHECK #2 // DAY 45</div>
+        <h3>50% Salvage Settlement</h3>
+        <p>Depositor receives 50% of realized, cleared cash generated during the Days 22–45 salvage wave on unresponsive contacts.</p>
+      </div>
+      <div class="card">
+        <div class="card-num">CLOSE // DAY 46</div>
+        <h3>Permanent Ledger Close</h3>
+        <p>The batch closes cleanly on Day 46. Raw depositor CSVs remain strictly isolated and are purged upon written request.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="audit">
+  <div class="wrap">
+    <div class="eyebrow">03 // LIVE LIST HYGIENE GATE &amp; DEPOSIT</div>
+    <h2>Run a zero-cost CSV pre-audit.</h2>
+    <p class="sec-lead">
+      Drop your unengaged export below. Instant syntax, duplicate, role-address, and physical-address screening runs
+      locally in your browser before anything is uploaded. Full bulk SMTP verification fires only after review approval.
+    </p>
+
+    <div class="terminal">
+      <div class="term-head">
+        <span>DROSS // HYGIENE PRE-SCREEN TERMINAL</span>
+        <span id="fileBadge">STANDBY · NO FILE LOADED</span>
+      </div>
+      <div class="term-body">
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="csvInput" accept=".csv,text/csv" />
+          <div class="dz-title">DROP CSV INVENTORY HERE OR CLICK TO BROWSE</div>
+          <div class="dz-sub">Expects an <code>email</code> column (optional: <code>first_name</code>, <code>last_name</code>, <code>street_address</code>, <code>city</code>, <code>region</code>, <code>postal_code</code>)</div>
+        </div>
+
+        <div class="readout" id="readout">
+          <div class="readout-grid">
+            <div class="metric">
+              <div class="stat-label">Rows Uploaded</div>
+              <div class="m-val" id="mTotal">0</div>
+            </div>
+            <div class="metric">
+              <div class="stat-label">Clean Pre-Screen</div>
+              <div class="m-val m-ok" id="mClean">0</div>
+            </div>
+            <div class="metric">
+              <div class="stat-label">Duplicates Stripped</div>
+              <div class="m-val m-warn" id="mDup">0</div>
+            </div>
+            <div class="metric">
+              <div class="stat-label">Invalid / Role Stripped</div>
+              <div class="m-val m-bad" id="mBad">0</div>
+            </div>
+            <div class="metric">
+              <div class="stat-label">10% Safety Slice</div>
+              <div class="m-val" id="mSlice">0</div>
+            </div>
+            <div class="metric">
+              <div class="stat-label">Physical Addresses</div>
+              <div class="m-val" id="mAddr">0</div>
+            </div>
+          </div>
+          <div class="safety-note">
+            <strong>10% SAFETY-GATE PROTOCOL:</strong> Upon desk approval, DROSS runs bulk SMTP &amp; spam-trap verification
+            and releases a random <strong>10% live safety slice</strong> first. The remaining 90% unlocks only after real-world
+            bounce (&le;5%) and complaint (&le;0.3%) thresholds clear cleanly.
+          </div>
+        </div>
+
+        <form id="depositForm">
+          <div class="form-grid">
+            <div>
+              <label for="depositor_name">Depositor Full Name *</label>
+              <input type="text" id="depositor_name" required placeholder="Jordan Vance" />
+            </div>
+            <div>
+              <label for="depositor_email">Work Email *</label>
+              <input type="email" id="depositor_email" required placeholder="jordan@company.com" />
+            </div>
+            <div>
+              <label for="company_name">Company / Entity *</label>
+              <input type="text" id="company_name" required placeholder="Northstar Medspa" />
+            </div>
+            <div>
+              <label for="offer_url">Original Offer URL *</label>
+              <input type="url" id="offer_url" required placeholder="https://company.com/offer" />
+            </div>
+            <div>
+              <label for="avg_deal_value">Avg. Deal / Order Value (USD) *</label>
+              <input type="number" id="avg_deal_value" required min="1" placeholder="1800" />
+            </div>
+            <div>
+              <label for="list_source">List Source &amp; Age *</label>
+              <select id="list_source">
+                <option value="Stale Quotes (6–24 mo)">Stale Quotes / Unclosed Leads (6–24 mo)</option>
+                <option value="Lapsed Buyers (12–36 mo)">Lapsed Customers / Buyers (12–36 mo)</option>
+                <option value="Suppressed Klaviyo / ESP">Suppressed Klaviyo / ESP Unengaged</option>
+                <option value="Expired SaaS / Webinar">Expired Trials / Old Webinar Signups</option>
+              </select>
+            </div>
+            <div>
+              <label for="tracking_rail">Preferred Attribution Rail</label>
+              <select id="tracking_rail">
+                <option value="stripe_hosted">DROSS-Hosted Co-Branded Checkout (Fastest)</option>
+                <option value="affiliate_code">Affiliate Link + Unique Promo Code</option>
+                <option value="tracked_inbox">Dedicated Booking Link / Tracked Inbox</option>
+              </select>
+            </div>
+            <div>
+              <label for="stage1_depositor_pct">Stage 1 Gross Split</label>
+              <select id="stage1_depositor_pct">
+                <option value="65">65% Depositor / 35% DROSS (Standard)</option>
+                <option value="70">70% Depositor / 30% DROSS (25k+ / High COGS)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="terms-box">
+            <input type="checkbox" id="terms_accepted" required />
+            <span>
+              <strong>Provenance Warranty, Split &amp; Indemnification:</strong> I warrant this inventory was legally collected
+              and owned by my entity (not scraped or purchased), and I indemnify DROSS against misrepresentation. I agree to
+              the Two-Check model (65%–70% gross on Day 21 Stage 1 revivals; 50% realized cash on Day 45 Stage 2 salvage;
+              Day 46 permanent close; Net-15 settlement, $100 min). If the 10% safety slice breaches bounce/complaint limits
+              due to compromised data, DROSS may halt, globally quarantine the list, and offset remediation costs against
+              any accrued balance.
+            </span>
+          </label>
+
+          <div style="margin-top: 22px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;">
+            <button type="submit" class="btn" id="submitBtn">Deposit Inventory for Desk Review →</button>
+            <span style="font-family: var(--mono); font-size: 11px; color: var(--muted);">
+              ISOLATED R2 CUSTODY · ZERO THIRD-PARTY RESALE
+            </span>
+          </div>
+          <div class="status-msg" id="statusMsg"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>© 2026 DROSS // DORMANT INVENTORY CLEARINGHOUSE</span>
+    <span>DATA ISOLATION &amp; ON-DEMAND PURGE GUARANTEE</span>
+  </div>
+</footer>
+
+<script>
+  const ROLE_PREFIXES = new Set([
+    "info","admin","support","sales","contact","hello","noreply",
+    "no-reply","billing","office","help","team","marketing","hr","jobs"
+  ]);
+
+  let parsedContacts = [];
+  let rawCsvText = "";
+
+  const dropzone = document.getElementById("dropzone");
+  const csvInput = document.getElementById("csvInput");
+  const readout = document.getElementById("readout");
+  const fileBadge = document.getElementById("fileBadge");
+
+  dropzone.addEventListener("click", () => csvInput.click());
+  dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  csvInput.addEventListener("change", (e) => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  function splitCsvLine(line) {
+    const out = [];
+    let cur = "", inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { inQuotes = !inQuotes; }
+      else if (ch === ',' && !inQuotes) { out.push(cur.trim()); cur = ""; }
+      else { cur += ch; }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  function handleFile(file) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      rawCsvText = String(ev.target.result || "");
+      const lines = rawCsvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) {
+        alert("CSV appears empty or missing rows.");
+        return;
+      }
+
+      const headers = splitCsvLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+      const idxEmail = headers.findIndex(h => h.includes("email"));
+      if (idxEmail === -1) {
+        alert("Could not find an 'email' column in the CSV header.");
+        return;
+      }
+      const idxFirst = headers.findIndex(h => h.includes("first"));
+      const idxLast = headers.findIndex(h => h.includes("last"));
+      const idxAddr = headers.findIndex(h => h.includes("street") || h.includes("address"));
+      const idxCity = headers.findIndex(h => h === "city");
+      const idxRegion = headers.findIndex(h => h === "state" || h === "province" || h === "region");
+      const idxZip = headers.findIndex(h => h.includes("zip") || h.includes("postal"));
+
+      const seen = new Set();
+      parsedContacts = [];
+      let dups = 0, bad = 0, clean = 0, addrCount = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = splitCsvLine(lines[i]);
+        const email = (cols[idxEmail] || "").toLowerCase().trim();
+        const validSyntax = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+        const role = validSyntax && ROLE_PREFIXES.has(email.split("@")[0]);
+
+        const rowObj = {
+          email,
+          first_name: idxFirst > -1 ? (cols[idxFirst] || "") : "",
+          last_name: idxLast > -1 ? (cols[idxLast] || "") : "",
+          street_address: idxAddr > -1 ? (cols[idxAddr] || "") : "",
+          city: idxCity > -1 ? (cols[idxCity] || "") : "",
+          region: idxRegion > -1 ? (cols[idxRegion] || "") : "",
+          postal_code: idxZip > -1 ? (cols[idxZip] || "") : ""
+        };
+        parsedContacts.push(rowObj);
+
+        if (!validSyntax || role) { bad++; continue; }
+        if (seen.has(email)) { dups++; continue; }
+        seen.add(email);
+        clean++;
+        if (rowObj.street_address) addrCount++;
+      }
+
+      fileBadge.textContent = `${file.name.toUpperCase()} · ${(file.size / 1024).toFixed(1)} KB`;
+      document.getElementById("mTotal").textContent = parsedContacts.length.toLocaleString();
+      document.getElementById("mClean").textContent = clean.toLocaleString();
+      document.getElementById("mDup").textContent = dups.toLocaleString();
+      document.getElementById("mBad").textContent = bad.toLocaleString();
+      document.getElementById("mSlice").textContent = Math.max(1, Math.ceil(clean * 0.1)).toLocaleString();
+      document.getElementById("mAddr").textContent = addrCount.toLocaleString();
+      readout.classList.add("active");
+    };
+    reader.readAsText(file);
+  }
+
+  document.getElementById("depositForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const statusMsg = document.getElementById("statusMsg");
+    const btn = document.getElementById("submitBtn");
+
+    if (parsedContacts.length === 0) {
+      statusMsg.className = "status-msg err";
+      statusMsg.textContent = "ERROR: Please drop a CSV file into the Hygiene Gate before submitting.";
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "TRANSMITTING TO R2 VAULT...";
+    statusMsg.className = "status-msg";
+
+    try {
+      const res = await fetch("/api/deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          depositor_name: document.getElementById("depositor_name").value.trim(),
+          depositor_email: document.getElementById("depositor_email").value.trim(),
+          company_name: document.getElementById("company_name").value.trim(),
+          offer_url: document.getElementById("offer_url").value.trim(),
+          avg_deal_value: Number(document.getElementById("avg_deal_value").value),
+          list_source: document.getElementById("list_source").value,
+          tracking_rail: document.getElementById("tracking_rail").value,
+          stage1_depositor_pct: Number(document.getElementById("stage1_depositor_pct").value),
+          terms_accepted: document.getElementById("terms_accepted").checked,
+          contacts: parsedContacts,
+          raw_csv_text: rawCsvText
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Deposit failed");
+
+      statusMsg.className = "status-msg ok";
+      statusMsg.textContent = `DEPOSIT LOCKED // BATCH ${data.batch_id} — ${data.queued_for_verification.toLocaleString()} contacts queued for bulk SMTP verification (${data.dedup_and_suppressed.toLocaleString()} dedup/suppressed, ${data.syntax_and_role_stripped.toLocaleString()} invalid/role stripped).`;
+      document.getElementById("depositForm").reset();
+      parsedContacts = [];
+      rawCsvText = "";
+    } catch (err) {
+      statusMsg.className = "status-msg err";
+      statusMsg.textContent = "ERROR: " + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Deposit Inventory for Desk Review →";
+    }
+  });
+</script>
+</body>
+</html>
