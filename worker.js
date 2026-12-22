@@ -55,7 +55,7 @@ function json(data, status = 200) {
 }
 
 function checkDeskAuth(request, env) {
-  if (!env.DESK_KEY) return null; // Open until DESK_KEY secret is set in Cloudflare
+  if (!env.DESK_KEY) return null;
   const key = request.headers.get("X-Desk-Key") || "";
   if (key !== env.DESK_KEY) return json({ error: "Unauthorized" }, 401);
   return null;
@@ -101,7 +101,6 @@ async function handleDeposit(request, env) {
     });
   }
 
-  // Deduplicate & strip syntax/role-based/globally suppressed emails
   const seen = new Set();
   const cleanList = [];
   let dedupStripped = 0;
@@ -134,7 +133,6 @@ async function handleDeposit(request, env) {
     });
   }
 
-  // Check D1 global suppression table in chunks of 80
   const suppressedSet = new Set();
   for (let i = 0; i < cleanList.length; i += 80) {
     const chunk = cleanList.slice(i, i + 80);
@@ -164,7 +162,6 @@ async function handleDeposit(request, env) {
     r2Key, now, clientIp
   ).run();
 
-  // Insert contacts in D1 batches (up to 5,000 rows synchronously; larger files stay in R2 for bulk ingest)
   const insertLimit = Math.min(cleanList.length, 5000);
   const stmts = [];
   for (let i = 0; i < insertLimit; i++) {
@@ -256,7 +253,6 @@ async function handleDeskAction(request, env) {
       return json({ ok: true, status: "verifying_bulk", mv_file_id: mvJson.file_id });
     }
 
-    // Fallback when running pilot tests without MV key: mark pending as ok
     await env.DB.prepare(
       `UPDATE dross_contacts SET hygiene_status = 'ok' WHERE batch_id = ? AND hygiene_status = 'pending'`
     ).bind(batch_id).run();
@@ -265,6 +261,83 @@ async function handleDeskAction(request, env) {
     ).bind(emails.length, batch_id).run();
     await logEvent(env, batch_id, "verify_marked_ok", `Marked ${emails.length} contacts as verified (no MV key configured).`);
     return json({ ok: true, status: "verifying_bulk", valid_count: emails.length });
+  }
+
+  // ACTION 1B: Pull Finished MillionVerifier Results Into D1
+  if (action === "sync_mv") {
+    if (!env.MILLIONVERIFIER_API_KEY) return json({ error: "MILLIONVERIFIER_API_KEY not set." }, 400);
+    if (!batch.mv_file_id) return json({ error: "No MillionVerifier file_id on this batch yet. Run Step 1 first." }, 400);
+
+    const infoRes = await fetch(
+      `https://bulkapi.millionverifier.com/bulkapi/v2/fileinfo?key=${encodeURIComponent(env.MILLIONVERIFIER_API_KEY)}&file_id=${encodeURIComponent(batch.mv_file_id)}`
+    );
+    const info = await infoRes.json();
+    if (info.status !== "finished") {
+      return json({
+        ok: true,
+        pending: true,
+        message: `MillionVerifier status: ${info.status || "processing"} (${info.percent || 0}%). Try again in a moment.`
+      });
+    }
+
+    const dlRes = await fetch(
+      `https://bulkapi.millionverifier.com/bulkapi/v2/download?key=${encodeURIComponent(env.MILLIONVERIFIER_API_KEY)}&file_id=${encodeURIComponent(batch.mv_file_id)}&filter=all`
+    );
+    const csvText = await dlRes.text();
+    const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length < 2) return json({ error: "Empty report returned from MillionVerifier." }, 500);
+
+    const cleanCell = (s) => String(s || "").replace(/^"|"$/g, "").trim();
+    const headers = lines[0].split(",").map(h => cleanCell(h).toLowerCase());
+    const idxEmail = headers.findIndex(h => h.includes("email"));
+    const idxResult = headers.findIndex(h => h === "result");
+    if (idxEmail === -1 || idxResult === -1) {
+      return json({ error: "Unexpected MillionVerifier CSV header format." }, 500);
+    }
+
+    const stmts = [];
+    let okCount = 0, catchallCount = 0, invalidCount = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(",").map(cleanCell);
+      const email = (cols[idxEmail] || "").toLowerCase();
+      const result = (cols[idxResult] || "").toLowerCase();
+      if (!email) continue;
+
+      let status = "invalid";
+      let slice = "quarantined";
+      if (result === "ok") {
+        status = "ok";
+        slice = "unassigned";
+        okCount++;
+      } else if (result === "catch_all") {
+        status = "catch_all";
+        catchallCount++;
+      } else {
+        invalidCount++;
+      }
+
+      stmts.push(
+        env.DB.prepare(
+          `UPDATE dross_contacts SET hygiene_status = ?, slice = ? WHERE batch_id = ? AND email = ?`
+        ).bind(status, slice, batch_id, email)
+      );
+    }
+
+    for (let i = 0; i < stmts.length; i += 100) {
+      await env.DB.batch(stmts.slice(i, i + 100));
+    }
+
+    const totalDead = Math.max(0, (batch.total_uploaded || 0) - (batch.dedup_stripped || 0) - okCount - catchallCount);
+    await env.DB.prepare(
+      `UPDATE dross_batches SET valid_count = ?, catchall_count = ?, dead_count = ? WHERE batch_id = ?`
+    ).bind(okCount, catchallCount, totalDead, batch_id).run();
+
+    await logEvent(env, batch_id, "mv_results_synced",
+      `Synced MillionVerifier report: ${okCount} valid, ${catchallCount} catch-all quarantined, ${invalidCount} invalid stripped.`
+    );
+
+    return json({ ok: true, valid_count: okCount, catchall_count: catchallCount, invalid_count: invalidCount });
   }
 
   // ACTION 2: Assign 10% Safety Slice & Launch Stage 1 Test
@@ -276,7 +349,6 @@ async function handleDeskAction(request, env) {
     const rows = valid.results || [];
     if (rows.length === 0) return json({ error: "No unassigned verified contacts available." }, 400);
 
-    // Fisher-Yates shuffle for true random 10% safety slice
     for (let i = rows.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [rows[i], rows[j]] = [rows[j], rows[i]];
@@ -441,7 +513,6 @@ async function handleSmartleadWebhook(request, env) {
       .bind(contact.contact_id).run();
   }
 
-  // Recompute 10% safety-slice health
   if (contact.slice === "test_10") {
     const stats = await env.DB.prepare(`
       SELECT
