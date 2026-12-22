@@ -53,6 +53,15 @@
     return { "Content-Type": "application/json", "X-Desk-Key": keyEl.value };
   }
 
+  function fmtLocal(utcStr) {
+    if (!utcStr) return "";
+    const iso = utcStr.includes("T") ? utcStr : utcStr.replace(" ", "T") + "Z";
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? utcStr : d.toLocaleString(undefined, {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit"
+    });
+  }
+
   async function loadDesk() {
     const res = await fetch("/api/desk/batches", { headers: headers() });
     const data = await res.json();
@@ -73,11 +82,12 @@
           </div>
           <div class="meta">
             Offer: ${b.offer_url} · AOV: $${(b.avg_deal_value_cents/100).toFixed(0)} · Rail: ${b.tracking_rail} · Split: ${b.stage1_depositor_pct}/${100-b.stage1_depositor_pct}<br/>
-            Uploaded: ${b.total_uploaded} · Dedup/Suppressed: ${b.dedup_stripped} · Valid: ${b.valid_count} · Dead/Role: ${b.dead_count}<br/>
+            Uploaded: ${b.total_uploaded} · Dedup/Suppressed: ${b.dedup_stripped} · Valid: ${b.valid_count} · Catch-All: ${b.catchall_count} · Dead/Role: ${b.dead_count}<br/>
             10% Slice Health — Bounce: ${((b.test_bounce_rate||0)*100).toFixed(2)}% · Complaint: ${((b.test_complaint_rate||0)*100).toFixed(2)}%
           </div>
           <div class="actions">
             <button onclick="runAction('${b.batch_id}','approve_verify')">1. Approve Bulk Verify</button>
+            <button onclick="runAction('${b.batch_id}','sync_mv')">1b. Sync MV Results</button>
             <button onclick="runAction('${b.batch_id}','launch_test_10',true)">2. Launch 10% Slice</button>
             <button onclick="runAction('${b.batch_id}','unlock_main_90')">3. Unlock 90% Main</button>
             <button class="ghost" onclick="runAction('${b.batch_id}','start_stage2',true)">4. Start Stage 2 Salvage</button>
@@ -90,7 +100,7 @@
     }
 
     document.getElementById("events").innerHTML = (data.events || []).map(e => `
-      <div class="log-item"><strong>[${e.batch_id}] ${e.event_type}</strong> — ${e.summary} <span style="opacity:.6">(${e.created_at})</span></div>
+      <div class="log-item"><strong>[${e.batch_id}] ${e.event_type}</strong> — ${e.summary} <span style="opacity:.6">(${fmtLocal(e.created_at)})</span></div>
     `).join("");
   }
 
@@ -106,6 +116,7 @@
     });
     const data = await res.json();
     if (!res.ok) alert("Error: " + data.error);
+    else if (data.message) alert(data.message);
     loadDesk();
   }
 
